@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor Courier — Playtest Build</title>
+<style>
+  html, body { margin: 0; background: #0b0f17; color: #e8ecf3; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { position: relative; width: 960px; height: 600px; margin: 20px auto; }
+  canvas { display: block; background: #000; border-radius: 6px; }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            background: rgba(8, 12, 20, 0.92); border-radius: 6px; }
+  .screen.active { display: flex; }
+  h1 { margin: 0 0 18px; font-size: 44px; letter-spacing: 1px; }
+  h2 { margin: 0 0 12px; font-size: 30px; }
+  button.menu { width: 180px; height: 48px; font-size: 22px; border: 2px solid #4f8cff; background: #16233d; color: #fff;
+                border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: clip; padding: 0 10px; }
+  button.menu:hover, button.menu:focus { background: #23406f; outline: none; }
+  .fixed button.menu { width: auto; min-width: 180px; }
+  label { font-size: 18px; }
+  select, input[type=range] { font-size: 18px; }
+  #build { position: absolute; right: 10px; bottom: 6px; font-size: 12px; opacity: 0.5; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="960" height="600"></canvas>
+
+  <div id="title" class="screen active" data-screen="title">
+    <h1 data-i18n="title">Harbor Courier</h1>
+    <button class="menu" id="btn-start" data-i18n="start">Start</button>
+    <button class="menu" id="btn-settings" data-i18n="settings">Settings</button>
+  </div>
+
+  <div id="settings" class="screen" data-screen="settings">
+    <h2 data-i18n="settings">Settings</h2>
+    <label><span data-i18n="language">Language</span>:
+      <select id="lang"><option value="en">English</option><option value="de">Deutsch</option><option value="ja">日本語</option></select>
+    </label>
+    <label><span data-i18n="volume">Volume</span>: <input type="range" id="vol" min="0" max="100" value="70"></label>
+    <button class="menu" id="btn-back" data-i18n="back">Back</button>
+  </div>
+
+  <div id="pause" class="screen" data-screen="pause">
+    <h2 data-i18n="paused">Paused</h2>
+    <button class="menu" id="btn-resume" data-i18n="resume">Resume</button>
+    <button class="menu" id="btn-quit" data-i18n="quit">Quit to title</button>
+  </div>
+
+  <div id="win" class="screen" data-screen="win">
+    <h2 data-i18n="delivered">Delivered!</h2>
+    <div id="win-time" style="font-size:22px"></div>
+    <button class="menu" id="btn-again" data-i18n="again">Play again</button>
+  </div>
+
+  <div id="build"></div>
+</div>
+
+<script>
+/* Harbor Courier — a tiny game built as a playtest target for AI agents.
+   Normal mode contains 4 intentionally planted bugs. Add ?fixed=1 to the URL for the "fixed build". */
+(() => {
+  const FIXED = new URLSearchParams(location.search).has('fixed');
+  const BUILD = FIXED ? '0.3.2-fixed' : '0.3.1-playtest';
+  if (FIXED) document.body.classList.add('fixed');
+  document.getElementById('build').textContent = 'build ' + BUILD;
+
+  // ---------- i18n ----------
+  const STR = {
+    en: { title: 'Harbor Courier', start: 'Start', settings: 'Settings', language: 'Language', volume: 'Volume', back: 'Back',
+          paused: 'Paused', resume: 'Resume', quit: 'Quit to title', delivered: 'Delivered!', again: 'Play again',
+          obj_npc: 'Talk to the Harbor Master', obj_key: 'Find the key near the fountain', obj_door: 'Open the east door',
+          obj_goal: 'Deliver the parcel to the beacon', npc_line: 'Welcome, courier! Take this parcel. The key is by the fountain.',
+          locked: 'Locked. You need a key.', got_key: 'You picked up a key.', door_open: 'The door creaks open.',
+          nothing: 'You have nothing to deliver.', time: 'Time' },
+    de: { title: 'Hafenkurier', start: 'Abenteuer beginnen', settings: 'Einstellungen', language: 'Sprache', volume: 'Lautstärke', back: 'Zurück',
+          paused: 'Pausiert', resume: 'Fortsetzen', quit: 'Zum Titelbildschirm', delivered: 'Zugestellt!', again: 'Nochmal spielen',
+          obj_npc: 'Sprich mit dem Hafenmeister', obj_key: 'Finde den Schlüssel am Brunnen', obj_door: 'Öffne die Osttür',
+          obj_goal: 'Bring das Paket zum Leuchtfeuer', npc_line: 'Willkommen, Kurier! Nimm dieses Paket. Der Schlüssel liegt am Brunnen.',
+          locked: 'Verschlossen. Du brauchst einen Schlüssel.', got_key: 'Du hast einen Schlüssel aufgehoben.', door_open: 'Die Tür knarrt auf.',
+          nothing: 'Du hast nichts zum Zustellen.', time: 'Zeit' },
+    ja: { title: 'ハーバー・クーリエ', start: 'スタート', settings: '設定', language: '言語', volume: '音量', back: '戻る',
+          paused: '一時停止', resume: '再開', quit: 'タイトルへ', delivered: '配達完了！', again: 'もう一度',
+          obj_npc: '港長と話す', obj_key: '噴水の近くで鍵を探す', obj_door: '東の扉を開ける', obj_goal: '小包をビーコンへ届ける',
+          npc_line: 'ようこそ！この小包を持って行け。鍵は噴水のそばだ。', locked: '鍵がかかっている。', got_key: '鍵を拾った。',
+          door_open: '扉が開いた。', nothing: '届ける物がない。', time: 'タイム' }
+  };
+  let lang = 'en';
+  const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
+  function applyI18n() { document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n)); }
+
+  // ---------- world ----------
+  const TILE = 48;
+  const MAP_SRC = [
+    '####################',
+    '#......#......#....#',
+    '#.S....#..F...#....#',
+    '#......+......D..G.#',
+    '#..N...#......#....#',
+    '#......#...K..#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '##########g#########',
+  ];
+  const ROWS = MAP_SRC.length, COLS = MAP_SRC[0].length;
+  let map, player, inventory, talked, doorOpen, keyTaken, message, msgTimer, elapsed, events, state;
+
+  function find(ch) { for (let r = 0; r < ROWS; r++) { const c = MAP_SRC[r].indexOf(ch); if (c >= 0) return { c, r }; } }
+  const SPAWN = find('S'), NPC = find('N'), KEY = find('K'), DOOR = find('D'), GOAL = find('G'), FOUNTAIN = find('F'), GAP = find('g');
+
+  function log(type, data) { events.push({ t: +elapsed.toFixed(2), type, ...data }); }
+
+  function reset() {
+    map = MAP_SRC.map(r => r.split(''));
+    player = { x: SPAWN.c * TILE + TILE / 2, y: SPAWN.r * TILE + TILE / 2, r: 14, speed: 180 };
+    inventory = []; talked = false; doorOpen = false; keyTaken = false;
+    message = ''; msgTimer = 0; elapsed = 0; events = [];
+  }
+
+  function tileAt(c, r) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return FIXED ? '#' : ' ';   // BUG #2 root cause: outside the map counts as walkable
+    return map[r][c];
+  }
+  function solid(ch) {
+    if (ch === '#' || ch === 'F' || ch === 'N') return true;
+    if (ch === 'D') return !doorOpen;
+    if (ch === 'g') return FIXED;                                             // BUG #2: drawn as wall, has no collision
+    return false;
+  }
+  function collides(x, y, r) {
+    const c0 = Math.floor((x - r) / TILE), c1 = Math.floor((x + r) / TILE);
+    const r0 = Math.floor((y - r) / TILE), r1 = Math.floor((y + r) / TILE);
+    for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) if (solid(tileAt(cc, rr))) return true;
+    return false;
+  }
+  const near = (p, d = 1.3) => Math.hypot(player.x - (p.c * TILE + TILE / 2), player.y - (p.r * TILE + TILE / 2)) < d * TILE;
+  function say(k) { message = t(k); msgTimer = 3; log('message', { key: k }); }
+
+  function objectiveKey() {
+    if (!talked) return 'obj_npc';
+    if (!doorOpen && !inventory.includes('key')) return 'obj_key';
+    if (!doorOpen) return 'obj_door';
+    return 'obj_goal';
+  }
+
+  // ---------- input ----------
+  const keys = {};
+  addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+    if (state === 'playing' && e.key === 'Escape') pause();
+    else if (state === 'paused' && e.key === 'Escape') resume();
+    if (state === 'playing' && e.key.toLowerCase() === 'e') interact();
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  function interact() {
+    if (near(NPC, 1.6)) {
+      if (FIXED) { if (!inventory.includes('parcel')) inventory.push('parcel'); }
+      else inventory = ['parcel'];                                            // BUG #3: overwrites inventory -> key lost -> soft-lock
+      talked = true; say('npc_line'); log('interact', { with: 'npc' });
+    } else if (near(DOOR, 1.6) && !doorOpen) {
+      if (inventory.includes('key')) { doorOpen = true; inventory = inventory.filter(i => i !== 'key'); say('door_open'); }
+      else say('locked');
+      log('interact', { with: 'door', opened: doorOpen });
+    }
+  }
+
+  // ---------- loop ----------
+  let loopId = 0;
+  function startLoop() {
+    if (FIXED) { loopId++; }                                                  // fixed build: one loop only
+    const myId = loopId; let last = performance.now();
+    function frame(now) {
+      if (FIXED && myId !== loopId) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (state === 'playing') update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    let dx = 0, dy = 0;
+    if (keys['a'] || keys['arrowleft']) dx -= 1;
+    if (keys['d'] || keys['arrowright']) dx += 1;
+    if (keys['w'] || keys['arrowup']) dy -= 1;
+    if (keys['s'] || keys['arrowdown']) dy += 1;
+    if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+    const nx = player.x + dx * player.speed * dt, ny = player.y + dy * player.speed * dt;
+    if (!collides(nx, player.y, player.r)) player.x = nx;
+    if (!collides(player.x, ny, player.r)) player.y = ny;
+
+    if (!keyTaken && near(KEY, 0.6)) { keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' }); }
+    if (near(GOAL, 0.7)) {
+      if (inventory.includes('parcel')) win(); else if (msgTimer <= 0) say('nothing');
+    }
+    const outside = player.y > ROWS * TILE || player.x > COLS * TILE || player.x < 0 || player.y < 0;
+    if (outside && !events.some(e => e.type === 'out_of_bounds')) log('out_of_bounds', { x: player.x | 0, y: player.y | 0 });
+    if (msgTimer > 0) msgTimer -= dt;
+  }
+
+  const COLORS = { '#': '#3a4457', '.': '#1d2533', '+': '#1d2533', 'S': '#1d2533', 'N': '#1d2533', 'K': '#1d2533', 'G': '#1d2533', 'F': '#1d2533' };
+  function draw() {
+    const g = ctx;
+    g.fillStyle = '#000'; g.fillRect(0, 0, 960, 600);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const ch = map[r][c], x = c * TILE, y = r * TILE;
+      g.fillStyle = ch === 'g' ? COLORS['#'] : ch === 'D' ? (doorOpen ? '#1d2533' : '#8a5a2b') : COLORS[ch] || '#1d2533';
+      g.fillRect(x, y, TILE, TILE);
+      if (ch === '#' || ch === 'g') { g.strokeStyle = '#2a3242'; g.strokeRect(x + .5, y + .5, TILE - 1, TILE - 1); }
+    }
+    // fountain
+    circle(FOUNTAIN, 20, '#5fb3ff'); circle(FOUNTAIN, 9, '#bfe3ff');
+    // npc
+    circle(NPC, 16, '#f2b134'); label(NPC, '!', talked ? 'transparent' : '#000');
+    // key
+    if (!keyTaken) { circle(KEY, 9, '#ffd84d'); }
+    // goal beacon
+    const pulse = 18 + Math.sin(performance.now() / 250) * 4; circle(GOAL, pulse, 'rgba(80,255,170,0.35)'); circle(GOAL, 10, '#50ffaa');
+    // player
+    g.fillStyle = '#ff5d73'; g.beginPath(); g.arc(player.x, player.y, player.r, 0, Math.PI * 2); g.fill();
+    // HUD
+    g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 528, 960, 72);
+    g.fillStyle = '#e8ecf3'; g.font = '18px system-ui'; g.textBaseline = 'middle';
+    g.fillText('▶ ' + t(objectiveKey()), 16, 548);
+    g.fillText(t('time') + ': ' + elapsed.toFixed(1) + 's', 800, 548);
+    g.fillText('🎒 ' + (inventory.length ? inventory.join(', ') : '—'), 16, 578);
+    if (msgTimer > 0) { g.fillStyle = '#ffe28a'; g.fillText(message, 300, 578); }
+  }
+  function circle(p, rad, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.c * TILE + TILE / 2, p.r * TILE + TILE / 2, rad, 0, Math.PI * 2); ctx.fill(); }
+  function label(p, s, col) { ctx.fillStyle = col; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s, p.c * TILE + TILE / 2, p.r * TILE + TILE / 2 + 1); ctx.textAlign = 'start'; }
+
+  // ---------- screens ----------
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+  let settingsReturn = 'title';
+  function startGame() { reset(); state = 'playing'; show(null); log('start', { lang }); }
+  function pause() { state = 'paused'; show('pause'); log('pause', {}); }
+  function resume() { state = 'playing'; show(null); log('resume', {}); startLoop(); }  // BUG #4: starts an extra game loop every resume
+  function win() { state = 'win'; show('win'); document.getElementById('win-time').textContent = t('time') + ': ' + elapsed.toFixed(1) + 's'; log('win', { time: +elapsed.toFixed(2) }); }
+
+  document.getElementById('btn-start').onclick = startGame;
+  document.getElementById('btn-settings').onclick = () => { settingsReturn = 'title'; show('settings'); };
+  document.getElementById('btn-back').onclick = () => show(settingsReturn);
+  document.getElementById('btn-resume').onclick = resume;
+  document.getElementById('btn-quit').onclick = () => { state = 'title'; show('title'); };
+  document.getElementById('btn-again').onclick = startGame;
+  document.getElementById('lang').onchange = e => { lang = e.target.value; applyI18n(); log('lang', { lang }); };
+  // BUG #1 lives in CSS: fixed 180px menu buttons clip long translations (German "Abenteuer beginnen").
+
+  const ctx = document.getElementById('c').getContext('2d');
+  reset(); state = 'title'; applyI18n(); startLoop();
+
+  // ---------- read-only debug hook (like a studio's dev console / telemetry) ----------
+  window.__game = {
+    get build() { return BUILD; },
+    get state() { return state; },
+    get lang() { return lang; },
+    get player() { return { x: Math.round(player.x), y: Math.round(player.y), tileC: Math.floor(player.x / TILE), tileR: Math.floor(player.y / TILE) }; },
+    get inventory() { return [...inventory]; },
+    get objective() { return t(objectiveKey()); },
+    get flags() { return { talked, keyTaken, doorOpen }; },
+    get elapsed() { return +elapsed.toFixed(2); },
+    get events() { return events.map(e => ({ ...e })); },
+    landmarks: { spawn: SPAWN, npc: NPC, key: KEY, door: DOOR, goal: GOAL, fountain: FOUNTAIN, tileSize: TILE },
+  };
+})();
+</script>
+</body>
+</html>
