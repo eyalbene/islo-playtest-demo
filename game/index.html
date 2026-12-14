@@ -70,7 +70,7 @@
     en: { title: 'Harbor Courier', start: 'Start', settings: 'Settings', language: 'Language', volume: 'Volume', back: 'Back',
           paused: 'Paused', resume: 'Resume', quit: 'Quit to title', delivered: 'Delivered!', again: 'Play again',
           obj_npc: 'Talk to the Harbor Master', obj_key: 'Find the key near the fountain', obj_door: 'Open the east door',
-          obj_goal: 'Deliver the parcel to the beacon', npc_line: 'Welcome, courier! Take this parcel. The key is by the fountain.',
+          obj_goal: 'Deliver the parcel to the beacon', obj_parcel: 'Get the parcel from the Harbor Master', npc_line: 'Welcome, courier! Take this parcel. The key is by the fountain.',
           locked: 'Locked. You need a key.', got_key: 'You picked up a key.', door_open: 'The door creaks open.',
           nothing: 'You have nothing to deliver.', time: 'Time',
           controls: 'Move: WASD / arrow keys · Interact: E · Pause: Esc', item_parcel: 'parcel', item_key: 'key',
@@ -79,7 +79,7 @@
     de: { title: 'Hafenkurier', start: 'Abenteuer beginnen', settings: 'Einstellungen', language: 'Sprache', volume: 'Lautstärke', back: 'Zurück',
           paused: 'Pausiert', resume: 'Fortsetzen', quit: 'Zum Titelbildschirm', delivered: 'Zugestellt!', again: 'Nochmal spielen',
           obj_npc: 'Sprich mit dem Hafenmeister', obj_key: 'Finde den Schlüssel am Brunnen', obj_door: 'Öffne die Osttür',
-          obj_goal: 'Bring das Paket zum Leuchtfeuer', npc_line: 'Willkommen, Kurier! Nimm dieses Paket. Der Schlüssel liegt am Brunnen.',
+          obj_goal: 'Bring das Paket zum Leuchtfeuer', obj_parcel: 'Hol das Paket beim Hafenmeister ab', npc_line: 'Willkommen, Kurier! Nimm dieses Paket. Der Schlüssel liegt am Brunnen.',
           locked: 'Verschlossen. Du brauchst einen Schlüssel.', got_key: 'Du hast einen Schlüssel aufgehoben.', door_open: 'Die Tür knarrt auf.',
           nothing: 'Du hast nichts zum Zustellen.', time: 'Zeit',
           controls: 'Bewegen: WASD / Pfeiltasten · Interagieren: E · Pause: Esc', item_parcel: 'Paket', item_key: 'Schlüssel',
@@ -87,7 +87,7 @@
           p_talk: 'E: Sprechen', p_open: 'E: Öffnen', p_take: 'E: Nehmen', p_deliver: 'E: Zustellen' },
     ja: { title: 'ハーバー・クーリエ', start: 'スタート', settings: '設定', language: '言語', volume: '音量', back: '戻る',
           paused: '一時停止', resume: '再開', quit: 'タイトルへ', delivered: '配達完了！', again: 'もう一度',
-          obj_npc: '港長と話す', obj_key: '噴水の近くで鍵を探す', obj_door: '東の扉を開ける', obj_goal: '小包をビーコンへ届ける',
+          obj_npc: '港長と話す', obj_key: '噴水の近くで鍵を探す', obj_door: '東の扉を開ける', obj_goal: '小包をビーコンへ届ける', obj_parcel: '港長から小包を受け取る',
           npc_line: 'ようこそ！この小包を持って行け。鍵は噴水のそばだ。', locked: '鍵がかかっている。', got_key: '鍵を拾った。',
           door_open: '扉が開いた。', nothing: '届ける物がない。', time: 'タイム',
           controls: '移動: WASD / 矢印キー · 調べる: E · 一時停止: Esc', item_parcel: '小包', item_key: '鍵',
@@ -162,7 +162,7 @@
     if (!talked && !keyTaken && !doorOpen) return 'obj_npc';
     if (!doorOpen && inventory.includes('key')) return 'obj_door';
     if (!doorOpen) return 'obj_key';
-    if (!inventory.includes('parcel')) return 'obj_npc';
+    if (!inventory.includes('parcel')) return 'obj_parcel';
     return 'obj_goal';
   }
   // which interaction is in reach right now (used for the "E: ..." prompt and for interact())
