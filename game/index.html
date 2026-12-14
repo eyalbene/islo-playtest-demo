@@ -95,7 +95,7 @@
     '#......#......#....#',
     '#.S....#..F...#....#',
     '#......+......D..G.#',
-    '#..N...#......#....#',
+    '#..N...+......#....#',
     '#......#...K..#....#',
     '#......#......#....#',
     '#......#......#....#',
@@ -265,7 +265,6 @@
     get flags() { return { talked, keyTaken, doorOpen }; },
     get elapsed() { return +elapsed.toFixed(2); },
     get events() { return events.map(e => ({ ...e })); },
-    landmarks: { spawn: SPAWN, npc: NPC, key: KEY, door: DOOR, goal: GOAL, fountain: FOUNTAIN, tileSize: TILE },
   };
 })();
 </script>
