@@ -201,12 +201,13 @@
     if (keys['w'] || keys['arrowup']) dy -= 1;
     if (keys['s'] || keys['arrowdown']) dy += 1;
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
-    const nx = player.x + dx * player.speed * dt, ny = player.y + dy * player.speed * dt;
+    const nx = player.x + dx * player.speed * dt;
     const step = player.speed * dt;
     if (!collides(nx, player.y, player.r)) player.x = nx;
     else if (dx && !dy) slideToward(nx, player.y, 'y', step);   // corner sliding: nudge into nearby openings
-    if (!collides(player.x, ny, player.r)) player.y = ny;
-    else if (dy && !dx) slideToward(player.x, ny, 'x', step);
+    const ny2 = player.y + dy * step;
+    if (!collides(player.x, ny2, player.r)) player.y = ny2;
+    else if (dy && !dx) slideToward(player.x, ny2, 'x', step);
 
     if (!keyTaken && near(KEY, 0.6)) { keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' }); }
     if (near(GOAL, 0.7)) {
