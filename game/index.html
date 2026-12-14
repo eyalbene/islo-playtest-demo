@@ -134,6 +134,17 @@
     for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) if (solid(tileAt(cc, rr))) return true;
     return false;
   }
+  const CORNER = 20;   // how far (px) the game will nudge the player sideways to line up with an opening
+  function slideToward(tx, ty, axis, step) {
+    for (let d = 2; d <= CORNER; d += 2) for (const s of [-1, 1]) {
+      const ox = axis === 'x' ? s * d : 0, oy = axis === 'y' ? s * d : 0;
+      if (!collides(tx + ox, ty + oy, player.r) && !collides(player.x + ox, player.y + oy, player.r)) {
+        const m = Math.min(d, step);
+        if (axis === 'x') player.x += s * m; else player.y += s * m;
+        return;
+      }
+    }
+  }
   const near = (p, d = 1.3) => Math.hypot(player.x - (p.c * TILE + TILE / 2), player.y - (p.r * TILE + TILE / 2)) < d * TILE;
   function say(k) { message = t(k); msgTimer = 3; log('message', { key: k }); }
 
@@ -191,8 +202,11 @@
     if (keys['s'] || keys['arrowdown']) dy += 1;
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
     const nx = player.x + dx * player.speed * dt, ny = player.y + dy * player.speed * dt;
+    const step = player.speed * dt;
     if (!collides(nx, player.y, player.r)) player.x = nx;
+    else if (dx && !dy) slideToward(nx, player.y, 'y', step);   // corner sliding: nudge into nearby openings
     if (!collides(player.x, ny, player.r)) player.y = ny;
+    else if (dy && !dx) slideToward(player.x, ny, 'x', step);
 
     if (!keyTaken && near(KEY, 0.6)) { keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' }); }
     if (near(GOAL, 0.7)) {
