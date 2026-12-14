@@ -18,6 +18,7 @@
   .fixed button.menu { width: auto; min-width: 180px; }
   label { font-size: 18px; }
   select, input[type=range] { font-size: 18px; }
+  .hint { font-size: 16px; opacity: 0.75; margin-top: 10px; }
   #build { position: absolute; right: 10px; bottom: 6px; font-size: 12px; opacity: 0.5; }
 </style>
 </head>
@@ -29,6 +30,7 @@
     <h1 data-i18n="title">Harbor Courier</h1>
     <button class="menu" id="btn-start" data-i18n="start">Start</button>
     <button class="menu" id="btn-settings" data-i18n="settings">Settings</button>
+    <div class="hint" data-i18n="controls">Move: WASD / arrow keys · Interact: E · Pause: Esc</div>
   </div>
 
   <div id="settings" class="screen" data-screen="settings">
@@ -56,8 +58,7 @@
 </div>
 
 <script>
-/* Harbor Courier — a tiny game built as a playtest target for AI agents.
-   Normal mode contains 4 intentionally planted bugs. Add ?fixed=1 to the URL for the "fixed build". */
+/* Harbor Courier. Add ?fixed=1 to the URL for the fixed build. */
 (() => {
   const FIXED = new URLSearchParams(location.search).has('fixed');
   const BUILD = FIXED ? '0.3.2-fixed' : '0.3.1-playtest';
@@ -71,18 +72,27 @@
           obj_npc: 'Talk to the Harbor Master', obj_key: 'Find the key near the fountain', obj_door: 'Open the east door',
           obj_goal: 'Deliver the parcel to the beacon', npc_line: 'Welcome, courier! Take this parcel. The key is by the fountain.',
           locked: 'Locked. You need a key.', got_key: 'You picked up a key.', door_open: 'The door creaks open.',
-          nothing: 'You have nothing to deliver.', time: 'Time' },
+          nothing: 'You have nothing to deliver.', time: 'Time',
+          controls: 'Move: WASD / arrow keys · Interact: E · Pause: Esc', item_parcel: 'parcel', item_key: 'key',
+          lbl_npc: 'Harbor Master', lbl_key: 'Key', lbl_door: 'Door', lbl_goal: 'Beacon', lbl_fountain: 'Fountain',
+          p_talk: 'E: Talk', p_open: 'E: Open', p_take: 'E: Take', p_deliver: 'E: Deliver' },
     de: { title: 'Hafenkurier', start: 'Abenteuer beginnen', settings: 'Einstellungen', language: 'Sprache', volume: 'Lautstärke', back: 'Zurück',
           paused: 'Pausiert', resume: 'Fortsetzen', quit: 'Zum Titelbildschirm', delivered: 'Zugestellt!', again: 'Nochmal spielen',
           obj_npc: 'Sprich mit dem Hafenmeister', obj_key: 'Finde den Schlüssel am Brunnen', obj_door: 'Öffne die Osttür',
           obj_goal: 'Bring das Paket zum Leuchtfeuer', npc_line: 'Willkommen, Kurier! Nimm dieses Paket. Der Schlüssel liegt am Brunnen.',
           locked: 'Verschlossen. Du brauchst einen Schlüssel.', got_key: 'Du hast einen Schlüssel aufgehoben.', door_open: 'Die Tür knarrt auf.',
-          nothing: 'Du hast nichts zum Zustellen.', time: 'Zeit' },
+          nothing: 'Du hast nichts zum Zustellen.', time: 'Zeit',
+          controls: 'Bewegen: WASD / Pfeiltasten · Interagieren: E · Pause: Esc', item_parcel: 'Paket', item_key: 'Schlüssel',
+          lbl_npc: 'Hafenmeister', lbl_key: 'Schlüssel', lbl_door: 'Tür', lbl_goal: 'Leuchtfeuer', lbl_fountain: 'Brunnen',
+          p_talk: 'E: Sprechen', p_open: 'E: Öffnen', p_take: 'E: Nehmen', p_deliver: 'E: Zustellen' },
     ja: { title: 'ハーバー・クーリエ', start: 'スタート', settings: '設定', language: '言語', volume: '音量', back: '戻る',
           paused: '一時停止', resume: '再開', quit: 'タイトルへ', delivered: '配達完了！', again: 'もう一度',
           obj_npc: '港長と話す', obj_key: '噴水の近くで鍵を探す', obj_door: '東の扉を開ける', obj_goal: '小包をビーコンへ届ける',
           npc_line: 'ようこそ！この小包を持って行け。鍵は噴水のそばだ。', locked: '鍵がかかっている。', got_key: '鍵を拾った。',
-          door_open: '扉が開いた。', nothing: '届ける物がない。', time: 'タイム' }
+          door_open: '扉が開いた。', nothing: '届ける物がない。', time: 'タイム',
+          controls: '移動: WASD / 矢印キー · 調べる: E · 一時停止: Esc', item_parcel: '小包', item_key: '鍵',
+          lbl_npc: '港長', lbl_key: '鍵', lbl_door: '扉', lbl_goal: 'ビーコン', lbl_fountain: '噴水',
+          p_talk: 'E: 話す', p_open: 'E: 開ける', p_take: 'E: 拾う', p_deliver: 'E: 届ける' }
   };
   let lang = 'en';
   const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
@@ -119,13 +129,13 @@
   }
 
   function tileAt(c, r) {
-    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return FIXED ? '#' : ' ';   // BUG #2 root cause: outside the map counts as walkable
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return FIXED ? '#' : ' ';
     return map[r][c];
   }
   function solid(ch) {
     if (ch === '#' || ch === 'F' || ch === 'N') return true;
     if (ch === 'D') return !doorOpen;
-    if (ch === 'g') return FIXED;                                             // BUG #2: drawn as wall, has no collision
+    if (ch === 'g') return FIXED;
     return false;
   }
   function collides(x, y, r) {
@@ -149,10 +159,19 @@
   function say(k) { message = t(k); msgTimer = 3; log('message', { key: k }); }
 
   function objectiveKey() {
-    if (!talked) return 'obj_npc';
-    if (!doorOpen && !inventory.includes('key')) return 'obj_key';
-    if (!doorOpen) return 'obj_door';
+    if (!talked && !keyTaken && !doorOpen) return 'obj_npc';
+    if (!doorOpen && inventory.includes('key')) return 'obj_door';
+    if (!doorOpen) return 'obj_key';
+    if (!inventory.includes('parcel')) return 'obj_npc';
     return 'obj_goal';
+  }
+  // which interaction is in reach right now (used for the "E: ..." prompt and for interact())
+  function reachable() {
+    if (near(NPC, 1.6)) return 'npc';
+    if (near(DOOR, 1.6) && !doorOpen) return 'door';
+    if (!keyTaken && near(KEY, 1.0)) return 'key';
+    if (near(GOAL, 1.0)) return 'goal';
+    return null;
   }
 
   // ---------- input ----------
@@ -167,21 +186,27 @@
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
   function interact() {
-    if (near(NPC, 1.6)) {
+    const what = reachable();
+    if (what === 'npc') {
       if (FIXED) { if (!inventory.includes('parcel')) inventory.push('parcel'); }
-      else inventory = ['parcel'];                                            // BUG #3: overwrites inventory -> key lost -> soft-lock
+      else inventory = ['parcel'];
       talked = true; say('npc_line'); log('interact', { with: 'npc' });
-    } else if (near(DOOR, 1.6) && !doorOpen) {
+    } else if (what === 'door') {
       if (inventory.includes('key')) { doorOpen = true; inventory = inventory.filter(i => i !== 'key'); say('door_open'); }
       else say('locked');
       log('interact', { with: 'door', opened: doorOpen });
+    } else if (what === 'key') {
+      keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' });
+    } else if (what === 'goal') {
+      if (inventory.includes('parcel')) win(); else say('nothing');
+      log('interact', { with: 'goal' });
     }
   }
 
   // ---------- loop ----------
   let loopId = 0;
   function startLoop() {
-    if (FIXED) { loopId++; }                                                  // fixed build: one loop only
+    if (FIXED) { loopId++; }                                               
     const myId = loopId; let last = performance.now();
     function frame(now) {
       if (FIXED && myId !== loopId) return;
@@ -209,10 +234,6 @@
     if (!collides(player.x, ny2, player.r)) player.y = ny2;
     else if (dy && !dx) slideToward(player.x, ny2, 'x', step);
 
-    if (!keyTaken && near(KEY, 0.6)) { keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' }); }
-    if (near(GOAL, 0.7)) {
-      if (inventory.includes('parcel')) win(); else if (msgTimer <= 0) say('nothing');
-    }
     const outside = player.y > ROWS * TILE || player.x > COLS * TILE || player.x < 0 || player.y < 0;
     if (outside && !events.some(e => e.type === 'out_of_bounds')) log('out_of_bounds', { x: player.x | 0, y: player.y | 0 });
     if (msgTimer > 0) msgTimer -= dt;
@@ -228,23 +249,54 @@
       g.fillRect(x, y, TILE, TILE);
       if (ch === '#' || ch === 'g') { g.strokeStyle = '#2a3242'; g.strokeRect(x + .5, y + .5, TILE - 1, TILE - 1); }
     }
-    // fountain
-    circle(FOUNTAIN, 20, '#5fb3ff'); circle(FOUNTAIN, 9, '#bfe3ff');
+    // fountain (decorative)
+    circle(FOUNTAIN, 20, '#5fb3ff'); circle(FOUNTAIN, 9, '#bfe3ff'); tag(FOUNTAIN, t('lbl_fountain'), 30);
     // npc
-    circle(NPC, 16, '#f2b134'); label(NPC, '!', talked ? 'transparent' : '#000');
+    circle(NPC, 16, '#f2b134'); label(NPC, '!', talked ? 'transparent' : '#000'); tag(NPC, t('lbl_npc'), 26);
     // key
-    if (!keyTaken) { circle(KEY, 9, '#ffd84d'); }
+    if (!keyTaken) { circle(KEY, 9, '#ffd84d'); tag(KEY, t('lbl_key'), 20); }
+    // door
+    if (!doorOpen) tag(DOOR, t('lbl_door'), 32);
     // goal beacon
-    const pulse = 18 + Math.sin(performance.now() / 250) * 4; circle(GOAL, pulse, 'rgba(80,255,170,0.35)'); circle(GOAL, 10, '#50ffaa');
-    // player
+    const pulse = 18 + Math.sin(performance.now() / 250) * 4; circle(GOAL, pulse, 'rgba(80,255,170,0.35)'); circle(GOAL, 10, '#50ffaa'); tag(GOAL, t('lbl_goal'), 30);
+    // player: filled with a white outline so it stands out from the objects
     g.fillStyle = '#ff5d73'; g.beginPath(); g.arc(player.x, player.y, player.r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = 1;
+    if (state !== 'playing' && state !== 'paused') return;   // no HUD on title / win screens
+    // "E: ..." prompt above the player when something is in reach
+    const what = state === 'playing' ? reachable() : null;
+    if (what) {
+      const txt = t({ npc: 'p_talk', door: 'p_open', key: 'p_take', goal: 'p_deliver' }[what]);
+      g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(txt).width + 14;
+      g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(player.x - w / 2, player.y - 44, w, 22);
+      g.fillStyle = '#ffe28a'; g.fillText(txt, player.x, player.y - 33); g.textAlign = 'start';
+    }
+    // dialogue box above the HUD (wraps, never reaches the build label)
+    if (msgTimer > 0) {
+      g.font = '17px system-ui'; g.textBaseline = 'middle';
+      const lines = wrap(message, 860);
+      const h = 14 + lines.length * 22;
+      g.fillStyle = 'rgba(0,0,0,0.8)'; g.fillRect(40, 520 - h, 880, h);
+      g.fillStyle = '#ffe28a'; lines.forEach((ln, i) => g.fillText(ln, 52, 520 - h + 18 + i * 22));
+    }
     // HUD
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 528, 960, 72);
     g.fillStyle = '#e8ecf3'; g.font = '18px system-ui'; g.textBaseline = 'middle';
     g.fillText('▶ ' + t(objectiveKey()), 16, 548);
     g.fillText(t('time') + ': ' + elapsed.toFixed(1) + 's', 800, 548);
-    g.fillText('🎒 ' + (inventory.length ? inventory.join(', ') : '—'), 16, 578);
-    if (msgTimer > 0) { g.fillStyle = '#ffe28a'; g.fillText(message, 300, 578); }
+    g.fillText('🎒 ' + (inventory.length ? inventory.map(i => t('item_' + i)).join(', ') : '—'), 16, 578);
+  }
+  function wrap(text, maxW) {
+    const words = text.split(' '), out = []; let cur = '';
+    for (const w of words) { const test = cur ? cur + ' ' + w : w; if (ctx.measureText(test).width > maxW && cur) { out.push(cur); cur = w; } else cur = test; }
+    if (cur) out.push(cur); return out;
+  }
+  function tag(p, s, dy) {
+    ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const x = p.c * TILE + TILE / 2, y = p.r * TILE + TILE / 2 + dy, w = ctx.measureText(s).width + 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y - 8, w, 16);
+    ctx.fillStyle = '#e8ecf3'; ctx.fillText(s, x, y); ctx.textAlign = 'start';
   }
   function circle(p, rad, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.c * TILE + TILE / 2, p.r * TILE + TILE / 2, rad, 0, Math.PI * 2); ctx.fill(); }
   function label(p, s, col) { ctx.fillStyle = col; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s, p.c * TILE + TILE / 2, p.r * TILE + TILE / 2 + 1); ctx.textAlign = 'start'; }
@@ -254,17 +306,16 @@
   let settingsReturn = 'title';
   function startGame() { reset(); state = 'playing'; show(null); log('start', { lang }); }
   function pause() { state = 'paused'; show('pause'); log('pause', {}); }
-  function resume() { state = 'playing'; show(null); log('resume', {}); startLoop(); }  // BUG #4: starts an extra game loop every resume
+  function resume() { state = 'playing'; show(null); log('resume', {}); startLoop(); }
   function win() { state = 'win'; show('win'); document.getElementById('win-time').textContent = t('time') + ': ' + elapsed.toFixed(1) + 's'; log('win', { time: +elapsed.toFixed(2) }); }
 
   document.getElementById('btn-start').onclick = startGame;
   document.getElementById('btn-settings').onclick = () => { settingsReturn = 'title'; show('settings'); };
   document.getElementById('btn-back').onclick = () => show(settingsReturn);
   document.getElementById('btn-resume').onclick = resume;
-  document.getElementById('btn-quit').onclick = () => { state = 'title'; show('title'); };
+  document.getElementById('btn-quit').onclick = () => { reset(); state = 'title'; show('title'); };
   document.getElementById('btn-again').onclick = startGame;
   document.getElementById('lang').onchange = e => { lang = e.target.value; applyI18n(); log('lang', { lang }); };
-  // BUG #1 lives in CSS: fixed 180px menu buttons clip long translations (German "Abenteuer beginnen").
 
   const ctx = document.getElementById('c').getContext('2d');
   reset(); state = 'title'; applyI18n(); startLoop();
