@@ -61,7 +61,7 @@
 /* Harbor Courier. Add ?fixed=1 to the URL for the fixed build. */
 (() => {
   const FIXED = new URLSearchParams(location.search).has('fixed');
-  const BUILD = FIXED ? '0.3.2-fixed' : '0.3.1-playtest';
+  const BUILD = FIXED ? '0.4.0-fixed' : '0.4.0-playtest';
   if (FIXED) document.body.classList.add('fixed');
   document.getElementById('build').textContent = 'build ' + BUILD;
 
