@@ -11,4 +11,4 @@ A small browser game used as a playtest target for AI agents running on Islo.
 
 The game reports its build number in the bottom-right corner. Add `?fixed=1` to the URL to load the fixed build.
 
-QA debug shortcut (for localization testing): `?lang=en|de|ja&screen=title|settings|hud|pause|win`; with `screen=hud`, `&at=npc|key|door|goal` and `&items=parcel,key`.
+QA debug shortcut (for localization testing): `?lang=en|de|ja&screen=title|settings|hud|pause|win`; with `screen=hud`, `&at=npc|key|door|goal`, `&tile=c,r` (any floor tile) and `&items=parcel,key`.

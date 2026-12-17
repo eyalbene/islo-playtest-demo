@@ -61,7 +61,7 @@
 /* Harbor Courier. Add ?fixed=1 to the URL for the fixed build. */
 (() => {
   const FIXED = new URLSearchParams(location.search).has('fixed');
-  const BUILD = FIXED ? '0.4.0-fixed' : '0.4.0-playtest';
+  const BUILD = FIXED ? '0.4.1-fixed' : '0.4.1-playtest';
   if (FIXED) document.body.classList.add('fixed');
   document.getElementById('build').textContent = 'build ' + BUILD;
 
@@ -322,7 +322,8 @@
 
   // ---------- QA debug shortcut (like a studio's debug menu for localization testers) ----------
   // ?lang=en|de|ja sets the language; ?screen=title|settings|hud|pause|win opens that screen directly.
-  // With screen=hud: &at=npc|key|door|goal places the player next to that object, &items=parcel,key sets the inventory.
+  // With screen=hud: &at=npc|key|door|goal places the player next to that object, &tile=c,r on a floor tile,
+  // &items=parcel,key sets the inventory.
   (function debugJump() {
     const q = new URLSearchParams(location.search);
     const L = q.get('lang'), S = q.get('screen');
@@ -335,6 +336,11 @@
       for (const i of items) if (!inventory.includes(i)) inventory.push(i);
       if (items.includes('parcel')) talked = true;
       if (items.includes('key')) keyTaken = true;
+      const tm = /^(\d{1,2}),(\d{1,2})$/.exec(q.get('tile') || '');
+      if (tm) {
+        const c = +tm[1], r = +tm[2];
+        if (c < COLS && r < ROWS && !solid(tileAt(c, r))) { player.x = c * TILE + TILE / 2; player.y = r * TILE + TILE / 2; }
+      }
       const spot = { npc: NPC, key: KEY, door: DOOR, goal: GOAL }[q.get('at')];
       if (spot) {
         const near = [[-1, 0], [1, 0], [0, 1], [0, -1]].map(([dc, dr]) => ({ c: spot.c + dc, r: spot.r + dr }))

@@ -24,7 +24,10 @@ try {
   if (state !== 'paused' || lang !== 'de') {
     throw new Error(`QA debug shortcut not working: state="${state}", lang="${lang}" (expected paused, de)`);
   }
-  console.log(`OK: Chromium ${browser.version()} loaded "${title}", build ${build}, debug shortcut works`);
+  await page.goto(gameUrl + '?screen=hud&tile=5,5');
+  const tile = await page.evaluate(() => [window.__game.player.tileC, window.__game.player.tileR].join(','));
+  if (tile !== '5,5') throw new Error(`QA tile shortcut not working: player at ${tile} (expected 5,5)`);
+  console.log(`OK: Chromium ${browser.version()} loaded "${title}", build ${build}, debug shortcuts work`);
 } finally {
   await browser.close();
 }
