@@ -320,6 +320,34 @@
   const ctx = document.getElementById('c').getContext('2d');
   reset(); state = 'title'; applyI18n(); startLoop();
 
+  // ---------- QA debug shortcut (like a studio's debug menu for localization testers) ----------
+  // ?lang=en|de|ja sets the language; ?screen=title|settings|hud|pause|win opens that screen directly.
+  // With screen=hud: &at=npc|key|door|goal places the player next to that object, &items=parcel,key sets the inventory.
+  (function debugJump() {
+    const q = new URLSearchParams(location.search);
+    const L = q.get('lang'), S = q.get('screen');
+    if (L && STR[L]) { lang = L; document.getElementById('lang').value = L; applyI18n(); log('lang', { lang, via: 'url' }); }
+    if (!S) return;
+    if (S === 'settings') { settingsReturn = 'title'; show('settings'); }
+    else if (S === 'hud') {
+      startGame();
+      const items = (q.get('items') || '').split(',').filter(i => i === 'parcel' || i === 'key');
+      for (const i of items) if (!inventory.includes(i)) inventory.push(i);
+      if (items.includes('parcel')) talked = true;
+      if (items.includes('key')) keyTaken = true;
+      const spot = { npc: NPC, key: KEY, door: DOOR, goal: GOAL }[q.get('at')];
+      if (spot) {
+        const near = [[-1, 0], [1, 0], [0, 1], [0, -1]].map(([dc, dr]) => ({ c: spot.c + dc, r: spot.r + dr }))
+          .find(p => !solid(tileAt(p.c, p.r)));
+        const p = q.get('at') === 'key' || q.get('at') === 'goal' ? spot : near;
+        if (p) { player.x = p.c * TILE + TILE / 2; player.y = p.r * TILE + TILE / 2; }
+      }
+    }
+    else if (S === 'pause') { startGame(); pause(); }
+    else if (S === 'win') { startGame(); win(); }
+    log('debug_jump', { screen: S, lang, at: q.get('at') || '', items: q.get('items') || '' });
+  })();
+
   // ---------- read-only debug hook (like a studio's dev console / telemetry) ----------
   window.__game = {
     get build() { return BUILD; },
