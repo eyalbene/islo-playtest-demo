@@ -1,0 +1,9 @@
+{
+  "name": "islo-playtest-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Harbor Courier browser game used for AI playtesting demos.",
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}
