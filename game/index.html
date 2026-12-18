@@ -15,7 +15,7 @@
   button.menu { width: 180px; height: 48px; font-size: 22px; border: 2px solid #4f8cff; background: #16233d; color: #fff;
                 border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: clip; padding: 0 10px; }
   button.menu:hover, button.menu:focus { background: #23406f; outline: none; }
-  .fixed button.menu { width: auto; min-width: 180px; }
+  .fixed button.menu { width: 300px; }
   label { font-size: 18px; }
   select, input[type=range] { font-size: 18px; }
   .hint { font-size: 16px; opacity: 0.75; margin-top: 10px; }
@@ -61,7 +61,7 @@
 /* Harbor Courier. Add ?fixed=1 to the URL for the fixed build. */
 (() => {
   const FIXED = new URLSearchParams(location.search).has('fixed');
-  const BUILD = FIXED ? '0.4.2-fixed' : '0.4.2-playtest';
+  const BUILD = FIXED ? '0.4.3-fixed' : '0.4.3-playtest';
   if (FIXED) document.body.classList.add('fixed');
   document.getElementById('build').textContent = 'build ' + BUILD;
 
