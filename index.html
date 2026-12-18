@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbor Courier — Playtest Build</title>
+<style>
+  html, body { margin: 0; background: #0b0f17; color: #e8ecf3; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #wrap { position: relative; width: 960px; height: 600px; margin: 20px auto; }
+  canvas { display: block; background: #000; border-radius: 6px; }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            background: rgb(8, 12, 20); border-radius: 6px; }
+  .screen.active { display: flex; }
+  h1 { margin: 0 0 18px; font-size: 44px; letter-spacing: 1px; }
+  h2 { margin: 0 0 12px; font-size: 30px; }
+  button.menu { width: 180px; height: 48px; font-size: 22px; border: 2px solid #4f8cff; background: #16233d; color: #fff;
+                border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: clip; padding: 0 10px; }
+  button.menu:hover, button.menu:focus { background: #23406f; outline: none; }
+  .fixed button.menu { width: auto; min-width: 180px; }
+  label { font-size: 18px; }
+  select, input[type=range] { font-size: 18px; }
+  .hint { font-size: 16px; opacity: 0.75; margin-top: 10px; }
+  #build { position: absolute; right: 10px; bottom: 6px; font-size: 12px; opacity: 0.5; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="960" height="600"></canvas>
+
+  <div id="title" class="screen active" data-screen="title">
+    <h1 data-i18n="title">Harbor Courier</h1>
+    <button class="menu" id="btn-start" data-i18n="start">Start</button>
+    <button class="menu" id="btn-settings" data-i18n="settings">Settings</button>
+    <div class="hint" data-i18n="controls">Move: WASD / arrow keys · Interact: E · Pause: Esc</div>
+  </div>
+
+  <div id="settings" class="screen" data-screen="settings">
+    <h2 data-i18n="settings">Settings</h2>
+    <label><span data-i18n="language">Language</span>:
+      <select id="lang"><option value="en">English</option><option value="de">Deutsch</option><option value="ja">日本語</option></select>
+    </label>
+    <label><span data-i18n="volume">Volume</span>: <input type="range" id="vol" min="0" max="100" value="70"></label>
+    <button class="menu" id="btn-back" data-i18n="back">Back</button>
+  </div>
+
+  <div id="pause" class="screen" data-screen="pause">
+    <h2 data-i18n="paused">Paused</h2>
+    <button class="menu" id="btn-resume" data-i18n="resume">Resume</button>
+    <button class="menu" id="btn-quit" data-i18n="quit">Quit to title</button>
+  </div>
+
+  <div id="win" class="screen" data-screen="win">
+    <h2 data-i18n="delivered">Delivered!</h2>
+    <div id="win-time" style="font-size:22px"></div>
+    <button class="menu" id="btn-again" data-i18n="again">Play again</button>
+  </div>
+
+  <div id="build"></div>
+</div>
+
+<script>
+/* Harbor Courier. Add ?fixed=1 to the URL for the fixed build. */
+(() => {
+  const FIXED = new URLSearchParams(location.search).has('fixed');
+  const BUILD = FIXED ? '0.4.2-fixed' : '0.4.2-playtest';
+  if (FIXED) document.body.classList.add('fixed');
+  document.getElementById('build').textContent = 'build ' + BUILD;
+
+  // ---------- i18n ----------
+  const STR = {
+    en: { title: 'Harbor Courier', start: 'Start', settings: 'Settings', language: 'Language', volume: 'Volume', back: 'Back',
+          paused: 'Paused', resume: 'Resume', quit: 'Quit to title', delivered: 'Delivered!', again: 'Play again',
+          obj_npc: 'Talk to the Harbor Master', obj_key: 'Find the key near the fountain', obj_door: 'Open the east door',
+          obj_goal: 'Deliver the parcel to the beacon', obj_parcel: 'Get the parcel from the Harbor Master', npc_line: 'Welcome, courier! Take this parcel. The key is by the fountain.',
+          locked: 'Locked. You need a key.', got_key: 'You picked up a key.', door_open: 'The door creaks open.',
+          nothing: 'You have nothing to deliver.', time: 'Time',
+          controls: 'Move: WASD / arrow keys · Interact: E · Pause: Esc', item_parcel: 'parcel', item_key: 'key',
+          lbl_npc: 'Harbor Master', lbl_key: 'Key', lbl_door: 'Door', lbl_goal: 'Beacon', lbl_fountain: 'Fountain',
+          p_talk: 'E: Talk', p_open: 'E: Open', p_take: 'E: Take', p_deliver: 'E: Deliver' },
+    de: { title: 'Hafenkurier', start: 'Abenteuer beginnen', settings: 'Einstellungen', language: 'Sprache', volume: 'Lautstärke', back: 'Zurück',
+          paused: 'Pausiert', resume: 'Fortsetzen', quit: 'Zum Titelbildschirm', delivered: 'Zugestellt!', again: 'Nochmal spielen',
+          obj_npc: 'Sprich mit dem Hafenmeister', obj_key: 'Finde den Schlüssel am Brunnen', obj_door: 'Öffne die Osttür',
+          obj_goal: 'Bring das Paket zum Leuchtfeuer', obj_parcel: 'Hol das Paket beim Hafenmeister ab', npc_line: 'Willkommen, Kurier! Nimm dieses Paket. Der Schlüssel liegt am Brunnen.',
+          locked: 'Verschlossen. Du brauchst einen Schlüssel.', got_key: 'Du hast einen Schlüssel aufgehoben.', door_open: 'Die Tür knarrt auf.',
+          nothing: 'Du hast nichts zum Zustellen.', time: 'Zeit',
+          controls: 'Bewegen: WASD / Pfeiltasten · Interagieren: E · Pause: Esc', item_parcel: 'Paket', item_key: 'Schlüssel',
+          lbl_npc: 'Hafenmeister', lbl_key: 'Schlüssel', lbl_door: 'Tür', lbl_goal: 'Leuchtfeuer', lbl_fountain: 'Brunnen',
+          p_talk: 'E: Sprechen', p_open: 'E: Öffnen', p_take: 'E: Nehmen', p_deliver: 'E: Zustellen' },
+    ja: { title: 'ハーバー・クーリエ', start: 'スタート', settings: '設定', language: '言語', volume: '音量', back: '戻る',
+          paused: '一時停止', resume: '再開', quit: 'タイトルへ', delivered: '配達完了！', again: 'もう一度',
+          obj_npc: '港長と話す', obj_key: '噴水の近くで鍵を探す', obj_door: '東の扉を開ける', obj_goal: '小包をビーコンへ届ける', obj_parcel: '港長から小包を受け取る',
+          npc_line: 'ようこそ！この小包を持って行け。鍵は噴水のそばだ。', locked: '鍵がかかっている。', got_key: '鍵を拾った。',
+          door_open: '扉が開いた。', nothing: '届ける物がない。', time: 'タイム',
+          controls: '移動: WASD / 矢印キー · 調べる: E · 一時停止: Esc', item_parcel: '小包', item_key: '鍵',
+          lbl_npc: '港長', lbl_key: '鍵', lbl_door: '扉', lbl_goal: 'ビーコン', lbl_fountain: '噴水',
+          p_talk: 'E: 話す', p_open: 'E: 開ける', p_take: 'E: 拾う', p_deliver: 'E: 届ける' }
+  };
+  let lang = 'en';
+  const t = k => (STR[lang] && STR[lang][k]) || STR.en[k] || k;
+  function applyI18n() { document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n)); }
+
+  // ---------- world ----------
+  const TILE = 48;
+  const MAP_SRC = [
+    '####################',
+    '#......#......#....#',
+    '#.S....#..F...#....#',
+    '#......+......D..G.#',
+    '#..N...+......#....#',
+    '#......#...K..#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '#......#......#....#',
+    '##########g#########',
+  ];
+  const ROWS = MAP_SRC.length, COLS = MAP_SRC[0].length;
+  let map, player, inventory, talked, doorOpen, keyTaken, message, msgTimer, elapsed, events, state;
+
+  function find(ch) { for (let r = 0; r < ROWS; r++) { const c = MAP_SRC[r].indexOf(ch); if (c >= 0) return { c, r }; } }
+  const SPAWN = find('S'), NPC = find('N'), KEY = find('K'), DOOR = find('D'), GOAL = find('G'), FOUNTAIN = find('F'), GAP = find('g');
+
+  function log(type, data) { events.push({ t: +elapsed.toFixed(2), type, ...data }); }
+
+  function reset() {
+    map = MAP_SRC.map(r => r.split(''));
+    player = { x: SPAWN.c * TILE + TILE / 2, y: SPAWN.r * TILE + TILE / 2, r: 14, speed: 180 };
+    inventory = []; talked = false; doorOpen = false; keyTaken = false;
+    message = ''; msgTimer = 0; elapsed = 0; events = [];
+  }
+
+  function tileAt(c, r) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return FIXED ? '#' : ' ';
+    return map[r][c];
+  }
+  function solid(ch) {
+    if (ch === '#' || ch === 'F' || ch === 'N') return true;
+    if (ch === 'D') return !doorOpen;
+    if (ch === 'g') return FIXED;
+    return false;
+  }
+  function collides(x, y, r) {
+    const c0 = Math.floor((x - r) / TILE), c1 = Math.floor((x + r) / TILE);
+    const r0 = Math.floor((y - r) / TILE), r1 = Math.floor((y + r) / TILE);
+    for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) if (solid(tileAt(cc, rr))) return true;
+    return false;
+  }
+  const CORNER = 20;   // how far (px) the game will nudge the player sideways to line up with an opening
+  function slideToward(tx, ty, axis, step) {
+    for (let d = 2; d <= CORNER; d += 2) for (const s of [-1, 1]) {
+      const ox = axis === 'x' ? s * d : 0, oy = axis === 'y' ? s * d : 0;
+      if (!collides(tx + ox, ty + oy, player.r) && !collides(player.x + ox, player.y + oy, player.r)) {
+        const m = Math.min(d, step);
+        if (axis === 'x') player.x += s * m; else player.y += s * m;
+        return;
+      }
+    }
+  }
+  const near = (p, d = 1.3) => Math.hypot(player.x - (p.c * TILE + TILE / 2), player.y - (p.r * TILE + TILE / 2)) < d * TILE;
+  function say(k) { message = t(k); msgTimer = 3; log('message', { key: k }); }
+
+  function objectiveKey() {
+    if (!talked && !keyTaken && !doorOpen) return 'obj_npc';
+    if (!doorOpen && inventory.includes('key')) return 'obj_door';
+    if (!doorOpen) return 'obj_key';
+    if (!inventory.includes('parcel')) return 'obj_parcel';
+    return 'obj_goal';
+  }
+  // which interaction is in reach right now (used for the "E: ..." prompt and for interact())
+  function reachable() {
+    if (near(NPC, 1.6)) return 'npc';
+    if (near(DOOR, 1.6) && !doorOpen) return 'door';
+    if (!keyTaken && near(KEY, 1.0)) return 'key';
+    if (near(GOAL, 1.0)) return 'goal';
+    return null;
+  }
+
+  // ---------- input ----------
+  const keys = {};
+  addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+    if (state === 'playing' && e.key === 'Escape') pause();
+    else if (state === 'paused' && e.key === 'Escape') resume();
+    if (state === 'playing' && e.key.toLowerCase() === 'e') interact();
+  });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  function interact() {
+    const what = reachable();
+    if (what === 'npc') {
+      if (FIXED) { if (!inventory.includes('parcel')) inventory.push('parcel'); }
+      else inventory = ['parcel'];
+      talked = true; say('npc_line'); log('interact', { with: 'npc' });
+    } else if (what === 'door') {
+      if (inventory.includes('key')) { doorOpen = true; inventory = inventory.filter(i => i !== 'key'); say('door_open'); }
+      else say('locked');
+      log('interact', { with: 'door', opened: doorOpen });
+    } else if (what === 'key') {
+      keyTaken = true; inventory.push('key'); say('got_key'); log('pickup', { item: 'key' });
+    } else if (what === 'goal') {
+      if (inventory.includes('parcel')) { inventory = inventory.filter(i => i !== 'parcel'); win(); } else say('nothing');
+      log('interact', { with: 'goal' });
+    }
+  }
+
+  // ---------- loop ----------
+  let loopId = 0;
+  function startLoop() {
+    if (FIXED) { loopId++; }                                               
+    const myId = loopId; let last = performance.now();
+    function frame(now) {
+      if (FIXED && myId !== loopId) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (state === 'playing') update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function update(dt) {
+    elapsed += dt;
+    let dx = 0, dy = 0;
+    if (keys['a'] || keys['arrowleft']) dx -= 1;
+    if (keys['d'] || keys['arrowright']) dx += 1;
+    if (keys['w'] || keys['arrowup']) dy -= 1;
+    if (keys['s'] || keys['arrowdown']) dy += 1;
+    if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+    const nx = player.x + dx * player.speed * dt;
+    const step = player.speed * dt;
+    if (!collides(nx, player.y, player.r)) player.x = nx;
+    else if (dx && !dy) slideToward(nx, player.y, 'y', step);   // corner sliding: nudge into nearby openings
+    const ny2 = player.y + dy * step;
+    if (!collides(player.x, ny2, player.r)) player.y = ny2;
+    else if (dy && !dx) slideToward(player.x, ny2, 'x', step);
+
+    const outside = player.y > ROWS * TILE || player.x > COLS * TILE || player.x < 0 || player.y < 0;
+    if (outside && !events.some(e => e.type === 'out_of_bounds')) log('out_of_bounds', { x: player.x | 0, y: player.y | 0 });
+    if (msgTimer > 0) msgTimer -= dt;
+  }
+
+  const COLORS = { '#': '#3a4457', '.': '#1d2533', '+': '#1d2533', 'S': '#1d2533', 'N': '#1d2533', 'K': '#1d2533', 'G': '#1d2533', 'F': '#1d2533' };
+  function draw() {
+    const g = ctx;
+    g.fillStyle = '#000'; g.fillRect(0, 0, 960, 600);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const ch = map[r][c], x = c * TILE, y = r * TILE;
+      g.fillStyle = ch === 'g' ? COLORS['#'] : ch === 'D' ? (doorOpen ? '#1d2533' : '#8a5a2b') : COLORS[ch] || '#1d2533';
+      g.fillRect(x, y, TILE, TILE);
+      if (ch === '#' || ch === 'g') { g.strokeStyle = '#2a3242'; g.strokeRect(x + .5, y + .5, TILE - 1, TILE - 1); }
+    }
+    // fountain (decorative)
+    circle(FOUNTAIN, 20, '#5fb3ff'); circle(FOUNTAIN, 9, '#bfe3ff'); tag(FOUNTAIN, t('lbl_fountain'), 30);
+    // npc
+    circle(NPC, 16, '#f2b134'); label(NPC, '!', talked ? 'transparent' : '#000'); tag(NPC, t('lbl_npc'), 26);
+    // key
+    if (!keyTaken) { circle(KEY, 9, '#ffd84d'); tag(KEY, t('lbl_key'), 20); }
+    // door
+    if (!doorOpen) tag(DOOR, t('lbl_door'), 32);
+    // goal beacon
+    const pulse = 18 + Math.sin(performance.now() / 250) * 4; circle(GOAL, pulse, 'rgba(80,255,170,0.35)'); circle(GOAL, 10, '#50ffaa'); tag(GOAL, t('lbl_goal'), 30);
+    // player: filled with a white outline so it stands out from the objects
+    g.fillStyle = '#ff5d73'; g.beginPath(); g.arc(player.x, player.y, player.r, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke(); g.lineWidth = 1;
+    if (state !== 'playing' && state !== 'paused') return;   // no HUD on title / win screens
+    // "E: ..." prompt above the player when something is in reach
+    const what = state === 'playing' ? reachable() : null;
+    if (what) {
+      const txt = t({ npc: 'p_talk', door: 'p_open', key: 'p_take', goal: 'p_deliver' }[what]);
+      g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const w = g.measureText(txt).width + 14;
+      g.fillStyle = 'rgba(0,0,0,0.75)'; g.fillRect(player.x - w / 2, player.y - 44, w, 22);
+      g.fillStyle = '#ffe28a'; g.fillText(txt, player.x, player.y - 33); g.textAlign = 'start';
+    }
+    // dialogue box above the HUD (wraps, never reaches the build label)
+    if (msgTimer > 0) {
+      g.font = '17px system-ui'; g.textBaseline = 'middle';
+      const lines = wrap(message, 860);
+      const h = 14 + lines.length * 22;
+      g.fillStyle = 'rgba(0,0,0,0.8)'; g.fillRect(40, 520 - h, 880, h);
+      g.fillStyle = '#ffe28a'; lines.forEach((ln, i) => g.fillText(ln, 52, 520 - h + 18 + i * 22));
+    }
+    // HUD
+    g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(0, 528, 960, 72);
+    g.fillStyle = '#e8ecf3'; g.font = '18px system-ui'; g.textBaseline = 'middle';
+    g.fillText('▶ ' + t(objectiveKey()), 16, 548);
+    g.fillText(t('time') + ': ' + elapsed.toFixed(1) + 's', 800, 548);
+    g.fillText('🎒 ' + (inventory.length ? inventory.map(i => t('item_' + i)).join(', ') : '—'), 16, 578);
+  }
+  function wrap(text, maxW) {
+    const words = text.split(' '), out = []; let cur = '';
+    for (const w of words) { const test = cur ? cur + ' ' + w : w; if (ctx.measureText(test).width > maxW && cur) { out.push(cur); cur = w; } else cur = test; }
+    if (cur) out.push(cur); return out;
+  }
+  function tag(p, s, dy) {
+    ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const x = p.c * TILE + TILE / 2, y = p.r * TILE + TILE / 2 + dy, w = ctx.measureText(s).width + 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y - 8, w, 16);
+    ctx.fillStyle = '#e8ecf3'; ctx.fillText(s, x, y); ctx.textAlign = 'start';
+  }
+  function circle(p, rad, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.c * TILE + TILE / 2, p.r * TILE + TILE / 2, rad, 0, Math.PI * 2); ctx.fill(); }
+  function label(p, s, col) { ctx.fillStyle = col; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.fillText(s, p.c * TILE + TILE / 2, p.r * TILE + TILE / 2 + 1); ctx.textAlign = 'start'; }
+
+  // ---------- screens ----------
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+  let settingsReturn = 'title';
+  function startGame() { reset(); state = 'playing'; show(null); log('start', { lang }); }
+  function pause() { state = 'paused'; show('pause'); log('pause', {}); }
+  function resume() { state = 'playing'; show(null); log('resume', {}); startLoop(); }
+  function win() { state = 'win'; show('win'); document.getElementById('win-time').textContent = t('time') + ': ' + elapsed.toFixed(1) + 's'; log('win', { time: +elapsed.toFixed(2) }); }
+
+  document.getElementById('btn-start').onclick = startGame;
+  document.getElementById('btn-settings').onclick = () => { settingsReturn = 'title'; show('settings'); };
+  document.getElementById('btn-back').onclick = () => show(settingsReturn);
+  document.getElementById('btn-resume').onclick = resume;
+  document.getElementById('btn-quit').onclick = () => { reset(); state = 'title'; show('title'); };
+  document.getElementById('btn-again').onclick = startGame;
+  document.getElementById('lang').onchange = e => { lang = e.target.value; applyI18n(); log('lang', { lang }); };
+
+  const ctx = document.getElementById('c').getContext('2d');
+  reset(); state = 'title'; applyI18n(); startLoop();
+
+  // ---------- QA debug shortcut (like a studio's debug menu for localization testers) ----------
+  // ?lang=en|de|ja sets the language; ?screen=title|settings|hud|pause|win opens that screen directly.
+  // With screen=hud: &at=npc|key|door|goal places the player next to that object, &tile=c,r on a floor tile,
+  // &items=parcel,key sets the inventory.
+  (function debugJump() {
+    const q = new URLSearchParams(location.search);
+    const L = q.get('lang'), S = q.get('screen');
+    if (L && STR[L]) { lang = L; document.getElementById('lang').value = L; applyI18n(); log('lang', { lang, via: 'url' }); }
+    if (!S) return;
+    if (S === 'settings') { settingsReturn = 'title'; show('settings'); }
+    else if (S === 'hud') {
+      startGame();
+      const items = (q.get('items') || '').split(',').filter(i => i === 'parcel' || i === 'key');
+      for (const i of items) if (!inventory.includes(i)) inventory.push(i);
+      if (items.includes('parcel')) talked = true;
+      if (items.includes('key')) keyTaken = true;
+      const tm = /^(\d{1,2}),(\d{1,2})$/.exec(q.get('tile') || '');
+      if (tm) {
+        const c = +tm[1], r = +tm[2];
+        if (c < COLS && r < ROWS && !solid(tileAt(c, r))) { player.x = c * TILE + TILE / 2; player.y = r * TILE + TILE / 2; }
+      }
+      const spot = { npc: NPC, key: KEY, door: DOOR, goal: GOAL }[q.get('at')];
+      if (spot) {
+        const near = [[-1, 0], [1, 0], [0, 1], [0, -1]].map(([dc, dr]) => ({ c: spot.c + dc, r: spot.r + dr }))
+          .find(p => !solid(tileAt(p.c, p.r)));
+        const p = q.get('at') === 'key' || q.get('at') === 'goal' ? spot : near;
+        if (p) { player.x = p.c * TILE + TILE / 2; player.y = p.r * TILE + TILE / 2; }
+      }
+    }
+    else if (S === 'pause') { startGame(); pause(); }
+    else if (S === 'win') { startGame(); win(); }
+    log('debug_jump', { screen: S, lang, at: q.get('at') || '', items: q.get('items') || '' });
+  })();
+
+  // ---------- read-only debug hook (like a studio's dev console / telemetry) ----------
+  window.__game = {
+    get build() { return BUILD; },
+    get state() { return state; },
+    get lang() { return lang; },
+    get player() { return { x: Math.round(player.x), y: Math.round(player.y), tileC: Math.floor(player.x / TILE), tileR: Math.floor(player.y / TILE) }; },
+    get inventory() { return [...inventory]; },
+    get objective() { return t(objectiveKey()); },
+    get flags() { return { talked, keyTaken, doorOpen }; },
+    get elapsed() { return +elapsed.toFixed(2); },
+    get events() { return events.map(e => ({ ...e })); },
+  };
+})();
+</script>
+</body>
+</html>
